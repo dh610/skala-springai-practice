@@ -14,8 +14,9 @@ public class BootstrapSecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
-                                "/hello",
+                                "/api/chat",
                                 "/api/admin/**",
+                                "/error",
                                 "/actuator/health",
                                 "/actuator/metrics/**",
                                 "/swagger-ui/**",
