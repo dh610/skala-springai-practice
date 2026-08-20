@@ -26,7 +26,6 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi.ChatCompletionRequest.ToolChoiceBuilder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -76,22 +75,20 @@ public class HelpDeskService {
         }
         toolCallTracker.reset();
         try {
-            var prompt = chatClient.prompt()
+            ChatClientResponse response = chatClient.prompt()
                     .user(question)
                     .toolContext(Map.of("userId", userId, "traceId", traceId))
                     .advisors(advisor -> addAdvisorContext(
-                            advisor, conversationId, userId, traceId, question, history));
-
-            String forcedTool = forcedTool(question, history);
-            if (forcedTool != null) {
-                prompt = prompt.options(forcedToolOptions(forcedTool, false));
-            }
-
-            ChatClientResponse response = prompt.call().chatClientResponse();
+                            advisor, conversationId, userId, traceId, question, history))
+                    .call()
+                    .chatClientResponse();
 
             String answer = response.chatResponse().getResult().getOutput().getText();
-            List<Source> sources = extractSources(response);
             boolean toolUsed = toolCallTracker.wasUsed();
+            // returnDirect 도구가 답을 만들었으면 근거는 도구 결과뿐이므로 출처를 붙이지 않는다.
+            // 반대로 판정·계산 도구는 모델이 규정을 근거로 설명하므로 출처가 그대로 살아 있다.
+            List<Source> sources =
+                    toolCallTracker.usedDirectReturn() ? List.of() : extractSources(response);
             if (cacheEligible && !toolUsed) {
                 semanticCache.put(question, answer, sources);
             }
@@ -122,19 +119,17 @@ public class HelpDeskService {
             String traceId = UUID.randomUUID().toString();
             String conversationId = conversationId(DEFAULT_TENANT_ID, userId, sessionId);
             List<Message> history = chatMemory.get(conversationId);
-            String forcedTool = forcedTool(question, history);
             AtomicReference<List<Source>> sources = new AtomicReference<>(List.of());
-            AtomicBoolean toolUsed = new AtomicBoolean(forcedTool != null);
+            AtomicBoolean toolUsed = new AtomicBoolean(false);
 
             toolCallTracker.reset();
             var prompt = chatClient.prompt()
                     .user(question)
                     .toolContext(Map.of("userId", userId, "traceId", traceId))
                     .advisors(advisor -> addAdvisorContext(
-                            advisor, conversationId, userId, traceId, question, history));
-            prompt = prompt.options(forcedTool == null
-                    ? OpenAiChatOptions.builder().streamUsage(true).build()
-                    : forcedToolOptions(forcedTool, true));
+                            advisor, conversationId, userId, traceId, question, history))
+                    // 스트리밍 토큰 사용량은 마지막 프레임에만 실려 온다 — 계측을 위해 필요하다.
+                    .options(OpenAiChatOptions.builder().streamUsage(true).build());
 
             Flux<StreamEvent> tokens = prompt.stream()
                     .chatClientResponse()
@@ -156,7 +151,10 @@ public class HelpDeskService {
 
             return tokens.concatWith(Flux.defer(() -> Flux.just(new StreamEvent(
                             "sources",
-                            new StreamMetadata(sources.get(), toolUsed.get(), traceId)))))
+                            new StreamMetadata(
+                                    toolCallTracker.usedDirectReturn() ? List.of() : sources.get(),
+                                    toolUsed.get(),
+                                    traceId)))))
                     .doFinally(signal -> toolCallTracker.clear());
         });
     }
@@ -187,13 +185,6 @@ public class HelpDeskService {
         }
     }
 
-    private OpenAiChatOptions forcedToolOptions(String forcedTool, boolean streamUsage) {
-        return OpenAiChatOptions.builder()
-                .toolChoice(ToolChoiceBuilder.function(forcedTool))
-                .streamUsage(streamUsage)
-                .build();
-    }
-
     public String conversationId(String tenantId, String userId, String sessionId) {
         return "%s:%s:%s".formatted(tenantId, userId, sessionId);
     }
@@ -204,31 +195,6 @@ public class HelpDeskService {
                     HttpStatus.BAD_REQUEST,
                     "question은 %d자 이하여야 합니다.".formatted(properties.input().maxChars()));
         }
-    }
-
-    String forcedTool(String question, List<Message> history) {
-        boolean hasOrderContext = findOrderId(question) != null || findRecentOrderId(history) != null;
-
-        boolean ticketAction = containsAny(question, "접수", "신청", "처리해", "해줘")
-                && containsAny(question, "교환", "환불");
-        if (hasOrderContext && ticketAction) {
-            return "createTicket";
-        }
-
-        boolean hasCurrentOrderId = findOrderId(question) != null;
-        boolean orderStatus = containsAny(question, "주문", "배송")
-                && containsAny(question, "상태", "어디", "도착", "언제", "조회", "알려");
-        return hasCurrentOrderId && orderStatus ? "orderStatus" : null;
-    }
-
-    private String findRecentOrderId(List<Message> history) {
-        for (int i = history.size() - 1; i >= 0; i--) {
-            String orderId = findOrderId(history.get(i).getText());
-            if (orderId != null) {
-                return orderId;
-            }
-        }
-        return null;
     }
 
     private String findOrderId(String text) {

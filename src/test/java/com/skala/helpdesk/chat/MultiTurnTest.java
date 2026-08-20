@@ -38,16 +38,6 @@ class MultiTurnTest {
     }
 
     @Test
-    void refundFollowUpUsesOrderIdFromSameConversationHistory() {
-        List<Message> history = List.of(
-                new UserMessage("제 주문 12345는 지금 어디예요?"),
-                new AssistantMessage("주문 12345는 배송중입니다."));
-
-        assertThat(service.forcedTool("환불로 접수해 주세요", history)).isEqualTo("createTicket");
-        assertThat(service.forcedTool("환불로 접수해 주세요", List.of())).isNull();
-    }
-
-    @Test
     void historyReadsOnlyTheAuthenticatedUsersConversationId() {
         when(chatMemory.get("skala:user1:session-1")).thenReturn(List.of(
                 new UserMessage("안녕하세요"),
