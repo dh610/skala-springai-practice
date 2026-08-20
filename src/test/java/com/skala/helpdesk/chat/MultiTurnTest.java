@@ -3,6 +3,7 @@ package com.skala.helpdesk.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -57,5 +58,12 @@ class MultiTurnTest {
                         tuple("USER", "안녕하세요"),
                         tuple("ASSISTANT", "안녕하세요. 무엇을 도와드릴까요?"));
         assertThat(service.history("user2", "session-1")).isEmpty();
+    }
+
+    @Test
+    void clearHistoryUsesAuthenticatedUsersConversationId() {
+        service.clearHistory("user1", "session-1");
+
+        verify(chatMemory).clear("skala:user1:session-1");
     }
 }

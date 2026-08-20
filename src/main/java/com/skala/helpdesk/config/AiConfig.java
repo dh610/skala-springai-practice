@@ -1,6 +1,9 @@
 package com.skala.helpdesk.config;
 
+import com.skala.helpdesk.advisor.AuditAdvisor;
 import com.skala.helpdesk.advisor.ContextualQueryAdvisor;
+import com.skala.helpdesk.advisor.SafetyAdvisor;
+import com.skala.helpdesk.audit.AuditLog;
 import com.skala.helpdesk.tools.OrderTools;
 import com.skala.helpdesk.tools.TicketTools;
 import org.springframework.ai.chat.client.ChatClient;
@@ -39,6 +42,7 @@ public class AiConfig {
             HelpDeskProperties properties,
             OrderTools orderTools,
             TicketTools ticketTools,
+            AuditLog auditLog,
             @Value("classpath:prompts/system.st") Resource systemPrompt) {
 
         SearchRequest searchRequest = SearchRequest.builder()
@@ -49,6 +53,8 @@ public class AiConfig {
         return builder
                 .defaultSystem(systemPrompt)
                 .defaultAdvisors(
+                        new AuditAdvisor(auditLog),
+                        new SafetyAdvisor(),
                         MessageChatMemoryAdvisor.builder(chatMemory)
                                 .order(MEMORY_ADVISOR_ORDER)
                                 .build(),

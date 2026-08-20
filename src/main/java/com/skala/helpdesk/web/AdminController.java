@@ -2,6 +2,8 @@ package com.skala.helpdesk.web;
 
 import java.util.List;
 
+import com.skala.helpdesk.audit.AuditLog;
+import com.skala.helpdesk.audit.AuditLog.AuditEntry;
 import com.skala.helpdesk.rag.IngestService;
 import com.skala.helpdesk.rag.IngestService.ChunkHit;
 import com.skala.helpdesk.rag.IngestService.IngestResult;
@@ -27,10 +29,12 @@ public class AdminController {
 
     private final IngestService ingestService;
     private final TicketService ticketService;
+    private final AuditLog auditLog;
 
-    public AdminController(IngestService ingestService, TicketService ticketService) {
+    public AdminController(IngestService ingestService, TicketService ticketService, AuditLog auditLog) {
         this.ingestService = ingestService;
         this.ticketService = ticketService;
+        this.auditLog = auditLog;
     }
 
     @PostMapping("/ingest")
@@ -65,6 +69,12 @@ public class AdminController {
     @Operation(summary = "티켓 승인", description = "모델 Tool로는 호출할 수 없는 관리자 전용 승인 경로입니다.")
     public TicketView approveTicket(@PathVariable String no) {
         return ticketService.approve(no);
+    }
+
+    @GetMapping("/audits")
+    @Operation(summary = "최근 AI 감사 로그", description = "요청, 차단, 응답과 Tool 실행을 traceId로 조회합니다.")
+    public List<AuditEntry> audits() {
+        return auditLog.recent();
     }
 
     private record DocumentDefinition(String path, String docType, String dept) {

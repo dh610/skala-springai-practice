@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import java.util.Map;
 import java.util.Optional;
 
+import com.skala.helpdesk.audit.AuditLog;
 import com.skala.helpdesk.config.HelpDeskProperties;
 import com.skala.helpdesk.repository.OrderRepository;
 import com.skala.helpdesk.repository.entity.Order;
@@ -30,7 +31,7 @@ class ToolAuthorizationTest {
                 new HelpDeskProperties.Memory(20),
                 new HelpDeskProperties.Tool(5),
                 new HelpDeskProperties.Input(4000));
-        orderTools = new OrderTools(orderRepository, new ToolCallTracker(), properties);
+        orderTools = new OrderTools(orderRepository, new ToolCallTracker(), properties, new AuditLog());
     }
 
     @Test

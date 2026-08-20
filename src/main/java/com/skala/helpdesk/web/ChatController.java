@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -57,6 +58,16 @@ public class ChatController {
             @Size(max = 100, message = "sessionId는 100자 이하여야 합니다.") String sessionId,
             Principal principal) {
         return helpDeskService.history(principal.getName(), sessionId);
+    }
+
+    @DeleteMapping("/history")
+    @Operation(summary = "세션 대화 이력 삭제", description = "현재 인증 사용자의 지정 세션 이력만 삭제합니다.")
+    public void clearHistory(
+            @RequestParam
+            @NotBlank(message = "sessionId는 필수입니다.")
+            @Size(max = 100, message = "sessionId는 100자 이하여야 합니다.") String sessionId,
+            Principal principal) {
+        helpDeskService.clearHistory(principal.getName(), sessionId);
     }
 
     private ServerSentEvent<Object> toServerSentEvent(StreamEvent event) {

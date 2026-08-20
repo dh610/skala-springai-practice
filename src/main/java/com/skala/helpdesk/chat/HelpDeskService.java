@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.skala.helpdesk.advisor.AuditAdvisor;
 import com.skala.helpdesk.advisor.ContextualQueryAdvisor;
 import com.skala.helpdesk.config.HelpDeskProperties;
 import com.skala.helpdesk.tools.ToolCallTracker;
@@ -60,8 +61,9 @@ public class HelpDeskService {
         try {
             var prompt = chatClient.prompt()
                     .user(question)
-                    .toolContext(Map.of("userId", userId))
-                    .advisors(advisor -> addAdvisorContext(advisor, conversationId, question, history));
+                    .toolContext(Map.of("userId", userId, "traceId", traceId))
+                    .advisors(advisor -> addAdvisorContext(
+                            advisor, conversationId, userId, traceId, question, history));
 
             String forcedTool = forcedTool(question, history);
             if (forcedTool != null) {
@@ -90,8 +92,9 @@ public class HelpDeskService {
             toolCallTracker.reset();
             var prompt = chatClient.prompt()
                     .user(question)
-                    .toolContext(Map.of("userId", userId))
-                    .advisors(advisor -> addAdvisorContext(advisor, conversationId, question, history));
+                    .toolContext(Map.of("userId", userId, "traceId", traceId))
+                    .advisors(advisor -> addAdvisorContext(
+                            advisor, conversationId, userId, traceId, question, history));
             if (forcedTool != null) {
                 prompt = prompt.options(forcedToolOptions(forcedTool));
             }
@@ -125,12 +128,20 @@ public class HelpDeskService {
                 .toList();
     }
 
+    public void clearHistory(String userId, String sessionId) {
+        chatMemory.clear(conversationId(DEFAULT_TENANT_ID, userId, sessionId));
+    }
+
     private void addAdvisorContext(
             ChatClient.AdvisorSpec advisor,
             String conversationId,
+            String userId,
+            String traceId,
             String question,
             List<Message> history) {
         advisor.param(ChatMemory.CONVERSATION_ID, conversationId);
+        advisor.param(AuditAdvisor.USER_ID, userId);
+        advisor.param(AuditAdvisor.TRACE_ID, traceId);
         String recentContext = recentContext(question, history);
         if (!recentContext.isBlank()) {
             advisor.param(ContextualQueryAdvisor.RECENT_CONTEXT, recentContext);

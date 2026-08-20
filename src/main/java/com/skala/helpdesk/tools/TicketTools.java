@@ -1,5 +1,6 @@
 package com.skala.helpdesk.tools;
 
+import com.skala.helpdesk.audit.AuditLog;
 import com.skala.helpdesk.config.HelpDeskProperties;
 import com.skala.helpdesk.repository.OrderRepository;
 import com.skala.helpdesk.ticket.TicketService;
@@ -15,16 +16,19 @@ public class TicketTools {
     private final TicketService ticketService;
     private final ToolCallTracker tracker;
     private final HelpDeskProperties properties;
+    private final AuditLog auditLog;
 
     public TicketTools(
             OrderRepository orderRepository,
             TicketService ticketService,
             ToolCallTracker tracker,
-            HelpDeskProperties properties) {
+            HelpDeskProperties properties,
+            AuditLog auditLog) {
         this.orderRepository = orderRepository;
         this.ticketService = ticketService;
         this.tracker = tracker;
         this.properties = properties;
+        this.auditLog = auditLog;
     }
 
     @Tool(
@@ -48,15 +52,17 @@ public class TicketTools {
         String normalizedOrderId = orderId.trim();
 
         if (orderRepository.findByIdAndOwnerId(normalizedOrderId, userId).isEmpty()) {
-            return "해당 주문을 찾을 수 없습니다.";
+            return auditedResult(context, userId, normalizedOrderId, type, reason, "해당 주문을 찾을 수 없습니다.");
         }
 
         TicketService.RequestResult result = ticketService.request(normalizedOrderId, userId, type, reason);
         if (!result.created()) {
-            return "이미 승인 대기 중인 티켓 %s가 있습니다.".formatted(result.ticket().getNo());
+            return auditedResult(context, userId, normalizedOrderId, type, reason,
+                    "이미 승인 대기 중인 티켓 %s가 있습니다.".formatted(result.ticket().getNo()));
         }
-        return "티켓 %s를 접수했습니다. 현재 상태는 PENDING이며 담당자 승인 후 처리됩니다."
-                .formatted(result.ticket().getNo());
+        return auditedResult(context, userId, normalizedOrderId, type, reason,
+                "티켓 %s를 접수했습니다. 현재 상태는 PENDING이며 담당자 승인 후 처리됩니다."
+                        .formatted(result.ticket().getNo()));
     }
 
     private String userId(ToolContext context) {
@@ -65,5 +71,19 @@ public class TicketTools {
             throw new IllegalStateException("ToolContext에 userId가 없습니다.");
         }
         return userId.toString();
+    }
+
+    private String auditedResult(
+            ToolContext context,
+            String userId,
+            String orderId,
+            String type,
+            String reason,
+            String result) {
+        Object traceId = context == null ? null : context.getContext().get("traceId");
+        auditLog.record(traceId == null ? "unknown" : traceId.toString(), "TOOL", userId,
+                "name=createTicket args={orderId=%s,type=%s,reason=%s} result=%s"
+                        .formatted(orderId, type, reason, result));
+        return result;
     }
 }

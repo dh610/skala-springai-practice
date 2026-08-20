@@ -1,5 +1,6 @@
 package com.skala.helpdesk.tools;
 
+import com.skala.helpdesk.audit.AuditLog;
 import com.skala.helpdesk.config.HelpDeskProperties;
 import com.skala.helpdesk.repository.OrderRepository;
 import org.springframework.ai.chat.model.ToolContext;
@@ -13,14 +14,17 @@ public class OrderTools {
     private final OrderRepository orderRepository;
     private final ToolCallTracker tracker;
     private final HelpDeskProperties properties;
+    private final AuditLog auditLog;
 
     public OrderTools(
             OrderRepository orderRepository,
             ToolCallTracker tracker,
-            HelpDeskProperties properties) {
+            HelpDeskProperties properties,
+            AuditLog auditLog) {
         this.orderRepository = orderRepository;
         this.tracker = tracker;
         this.properties = properties;
+        this.auditLog = auditLog;
     }
 
     @Tool(
@@ -37,10 +41,13 @@ public class OrderTools {
         tracker.markCall(properties.tool().maxCalls());
         String userId = userId(context);
 
-        return orderRepository.findByIdAndOwnerId(orderId.trim(), userId)
+        String result = orderRepository.findByIdAndOwnerId(orderId.trim(), userId)
                 .map(order -> "주문 %s · 상품 %s · 상태 %s · 예상 도착일 %s"
                         .formatted(order.getId(), order.getProduct(), order.getStatus(), order.getEta()))
                 .orElse("해당 주문을 찾을 수 없습니다.");
+        auditLog.record(traceId(context), "TOOL", userId,
+                "name=orderStatus args={orderId=%s} result=%s".formatted(orderId.trim(), result));
+        return result;
     }
 
     private String userId(ToolContext context) {
@@ -49,5 +56,10 @@ public class OrderTools {
             throw new IllegalStateException("ToolContext에 userId가 없습니다.");
         }
         return userId.toString();
+    }
+
+    private String traceId(ToolContext context) {
+        Object traceId = context == null ? null : context.getContext().get("traceId");
+        return traceId == null ? "unknown" : traceId.toString();
     }
 }
