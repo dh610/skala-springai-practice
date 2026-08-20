@@ -63,6 +63,31 @@ public class TicketService {
         return TicketView.from(ticket);
     }
 
+    /**
+     * 본인 소유의 PENDING 티켓만 취소한다.
+     *
+     * <p>소유자가 다르면 "없음"과 구분되지 않는 결과를 돌려준다 — 남의 티켓이 존재한다는
+     * 사실 자체가 새어 나가지 않게 하기 위함이다.
+     */
+    @Transactional
+    public CancelResult cancel(String no, String userId) {
+        Ticket ticket = ticketRepository.findById(no).orElse(null);
+        if (ticket == null || !ticket.getUserId().equals(userId)) {
+            return CancelResult.NOT_FOUND;
+        }
+        if (!PENDING.equals(ticket.getStatus())) {
+            return CancelResult.NOT_CANCELLABLE;
+        }
+        ticket.cancel();
+        return CancelResult.CANCELLED;
+    }
+
+    public enum CancelResult {
+        CANCELLED,
+        NOT_CANCELLABLE,
+        NOT_FOUND
+    }
+
     private String normalizeType(String type) {
         String normalized = type == null ? "" : type.trim().toUpperCase(Locale.ROOT);
         if (!normalized.equals("EXCHANGE") && !normalized.equals("REFUND")) {

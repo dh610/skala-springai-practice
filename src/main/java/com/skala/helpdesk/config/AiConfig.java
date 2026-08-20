@@ -5,7 +5,9 @@ import com.skala.helpdesk.advisor.ContextualQueryAdvisor;
 import com.skala.helpdesk.advisor.SafetyAdvisor;
 import com.skala.helpdesk.advisor.TokenMeterAdvisor;
 import com.skala.helpdesk.audit.AuditLog;
+import com.skala.helpdesk.tools.OrderQueryTools;
 import com.skala.helpdesk.tools.OrderTools;
+import com.skala.helpdesk.tools.ReturnPolicyTools;
 import com.skala.helpdesk.tools.TicketTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -43,6 +45,8 @@ public class AiConfig {
             ChatMemory chatMemory,
             HelpDeskProperties properties,
             OrderTools orderTools,
+            OrderQueryTools orderQueryTools,
+            ReturnPolicyTools returnPolicyTools,
             TicketTools ticketTools,
             AuditLog auditLog,
             MeterRegistry meterRegistry,
@@ -67,7 +71,7 @@ public class AiConfig {
                                 .order(RAG_ADVISOR_ORDER)
                                 .build(),
                         new TokenMeterAdvisor(meterRegistry))
-                .defaultTools(orderTools, ticketTools)
+                .defaultTools(orderTools, orderQueryTools, returnPolicyTools, ticketTools)
                 .build();
     }
 }

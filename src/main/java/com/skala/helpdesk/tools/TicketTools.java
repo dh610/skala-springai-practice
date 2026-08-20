@@ -52,8 +52,8 @@ public class TicketTools {
             ToolContext context) {
         boolean ok = false;
         try {
-            tracker.markCall(properties.tool().maxCalls());
-            String userId = userId(context);
+            tracker.markCall(properties.tool().maxCalls(), true);
+            String userId = ToolSupport.userId(context);
             String normalizedOrderId = orderId.trim();
 
             if (orderRepository.findByIdAndOwnerId(normalizedOrderId, userId).isEmpty()) {
@@ -75,12 +75,38 @@ public class TicketTools {
         }
     }
 
-    private String userId(ToolContext context) {
-        Object userId = context == null ? null : context.getContext().get("userId");
-        if (userId == null) {
-            throw new IllegalStateException("ToolContext에 userId가 없습니다.");
+    @Tool(
+            returnDirect = true,
+            resultConverter = PlainTextToolCallResultConverter.class,
+            description = """
+            본인이 접수한 교환·환불 티켓을 취소한다.
+            '아까 접수한 거 취소해줘', '환불 신청 취소할래요', 'T-XXXX 취소해줘'처럼
+            이미 접수한 요청을 물릴 때 사용한다.
+            취소 가능 여부는 이 도구가 판단한다 — 직접 판단하지 말고 반드시 호출한다.
+            """)
+    public String cancelTicket(
+            @ToolParam(description = "취소할 티켓 번호. T- 로 시작하는 8자리 16진수 형식이다. 예: T-A07B0E5F")
+                    String ticketNo,
+            ToolContext context) {
+        boolean ok = false;
+        try {
+            tracker.markCall(properties.tool().maxCalls(), true);
+            String userId = ToolSupport.userId(context);
+            String normalized = ticketNo.trim();
+
+            TicketService.CancelResult outcome = ticketService.cancel(normalized, userId);
+            ok = outcome == TicketService.CancelResult.CANCELLED;
+            String result = switch (outcome) {
+                case CANCELLED -> "티켓 %s를 취소했습니다.".formatted(normalized);
+                case NOT_CANCELLABLE -> "티켓 %s는 이미 처리되어 취소할 수 없습니다.".formatted(normalized);
+                case NOT_FOUND -> "해당 티켓을 찾을 수 없습니다.";
+            };
+            auditLog.record(ToolSupport.traceId(context), "TOOL", userId,
+                    "name=cancelTicket args={ticketNo=%s} result=%s".formatted(normalized, result));
+            return result;
+        } finally {
+            toolMetrics.record("cancelTicket", ok);
         }
-        return userId.toString();
     }
 
     private String auditedResult(
@@ -90,8 +116,7 @@ public class TicketTools {
             String type,
             String reason,
             String result) {
-        Object traceId = context == null ? null : context.getContext().get("traceId");
-        auditLog.record(traceId == null ? "unknown" : traceId.toString(), "TOOL", userId,
+        auditLog.record(ToolSupport.traceId(context), "TOOL", userId,
                 "name=createTicket args={orderId=%s,type=%s,reason=%s} result=%s"
                         .formatted(orderId, type, reason, result));
         return result;
