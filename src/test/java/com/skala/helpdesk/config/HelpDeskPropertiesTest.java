@@ -16,7 +16,10 @@ class HelpDeskPropertiesTest {
                     "helpdesk.rag.threshold=0.35",
                     "helpdesk.memory.max-messages=20",
                     "helpdesk.tool.max-calls=5",
-                    "helpdesk.input.max-chars=4000");
+                    "helpdesk.input.max-chars=4000",
+                    "helpdesk.cache.enabled=true",
+                    "helpdesk.cache.threshold=0.92",
+                    "helpdesk.cache.max-entries=200");
 
     @Test
     void bindsAllHelpDeskSettings() {
@@ -28,6 +31,9 @@ class HelpDeskPropertiesTest {
             assertThat(properties.memory().maxMessages()).isEqualTo(20);
             assertThat(properties.tool().maxCalls()).isEqualTo(5);
             assertThat(properties.input().maxChars()).isEqualTo(4000);
+            assertThat(properties.cache().enabled()).isTrue();
+            assertThat(properties.cache().threshold()).isEqualTo(0.92);
+            assertThat(properties.cache().maxEntries()).isEqualTo(200);
         });
     }
 

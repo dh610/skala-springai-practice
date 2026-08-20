@@ -49,12 +49,16 @@ helpdesk:
     max-calls: 5
   input:
     max-chars: 4000
+  cache:
+    enabled: true
+    threshold: 0.92
+    max-entries: 200
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
 
 logging:
   level:

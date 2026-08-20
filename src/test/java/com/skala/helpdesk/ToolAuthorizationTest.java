@@ -32,7 +32,8 @@ class ToolAuthorizationTest {
                 new HelpDeskProperties.Rag(5, 0.40),
                 new HelpDeskProperties.Memory(20),
                 new HelpDeskProperties.Tool(5),
-                new HelpDeskProperties.Input(4000));
+                new HelpDeskProperties.Input(4000),
+                new HelpDeskProperties.Cache(true, 0.92, 200));
         orderTools = new OrderTools(
                 orderRepository,
                 new ToolCallTracker(),

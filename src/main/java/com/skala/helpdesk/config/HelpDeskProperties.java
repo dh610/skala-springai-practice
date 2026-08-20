@@ -7,7 +7,8 @@ public record HelpDeskProperties(
         Rag rag,
         Memory memory,
         Tool tool,
-        Input input) {
+        Input input,
+        Cache cache) {
 
     public record Rag(int topK, double threshold) {
     }
@@ -19,5 +20,8 @@ public record HelpDeskProperties(
     }
 
     public record Input(int maxChars) {
+    }
+
+    public record Cache(boolean enabled, double threshold, int maxEntries) {
     }
 }

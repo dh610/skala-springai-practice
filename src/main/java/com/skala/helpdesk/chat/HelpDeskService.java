@@ -21,7 +21,9 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.api.OpenAiApi.ChatCompletionRequest.ToolChoiceBuilder;
@@ -40,16 +42,22 @@ public class HelpDeskService {
     private final ChatMemory chatMemory;
     private final HelpDeskProperties properties;
     private final ToolCallTracker toolCallTracker;
+    private final SemanticCache semanticCache;
+    private final FallbackService fallbackService;
 
     public HelpDeskService(
             ChatClient chatClient,
             ChatMemory chatMemory,
             HelpDeskProperties properties,
-            ToolCallTracker toolCallTracker) {
+            ToolCallTracker toolCallTracker,
+            SemanticCache semanticCache,
+            FallbackService fallbackService) {
         this.chatClient = chatClient;
         this.chatMemory = chatMemory;
         this.properties = properties;
         this.toolCallTracker = toolCallTracker;
+        this.semanticCache = semanticCache;
+        this.fallbackService = fallbackService;
     }
 
     public AnswerDto ask(String userId, String question, String sessionId) {
@@ -57,6 +65,15 @@ public class HelpDeskService {
         String traceId = UUID.randomUUID().toString();
         String conversationId = conversationId(DEFAULT_TENANT_ID, userId, sessionId);
         List<Message> history = chatMemory.get(conversationId);
+        boolean cacheEligible = cacheEligible(question, history);
+        if (cacheEligible) {
+            SemanticCache.CachedAnswer cached = semanticCache.find(question);
+            if (cached != null) {
+                chatMemory.add(conversationId, new UserMessage(question));
+                chatMemory.add(conversationId, new AssistantMessage(cached.answer()));
+                return new AnswerDto(cached.answer(), cached.sources(), false, traceId);
+            }
+        }
         toolCallTracker.reset();
         try {
             var prompt = chatClient.prompt()
@@ -73,10 +90,30 @@ public class HelpDeskService {
             ChatClientResponse response = prompt.call().chatClientResponse();
 
             String answer = response.chatResponse().getResult().getOutput().getText();
-            return new AnswerDto(answer, extractSources(response), toolCallTracker.wasUsed(), traceId);
+            List<Source> sources = extractSources(response);
+            boolean toolUsed = toolCallTracker.wasUsed();
+            if (cacheEligible && !toolUsed) {
+                semanticCache.put(question, answer, sources);
+            }
+            return new AnswerDto(answer, sources, toolUsed, traceId);
+        } catch (RuntimeException exception) {
+            AnswerDto fallback = fallbackService.answer(traceId);
+            chatMemory.add(conversationId, new AssistantMessage(fallback.answer()));
+            return fallback;
         } finally {
             toolCallTracker.clear();
         }
+    }
+
+    boolean cacheEligible(String question, List<Message> history) {
+        if (!history.isEmpty()
+                || findOrderId(question) != null
+                || containsAny(question, "그거", "그것", "그 경우", "그 주문", "그럼")
+                || containsAny(question, "접수", "신청", "처리해", "해줘", "취소")) {
+            return false;
+        }
+        return containsAny(question,
+                "반품", "교환", "배송비", "배송 정책", "배송 기간", "출고", "회원", "등급", "혜택");
     }
 
     public Flux<StreamEvent> stream(String userId, String question, String sessionId) {

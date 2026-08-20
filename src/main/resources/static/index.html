@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SKALA HelpDesk AI</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, Pretendard, system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #07111f; color: #eaf2ff; display: grid; place-items: center; }
+    main { width: min(900px, 94vw); height: min(820px, 94vh); display: grid; grid-template-rows: auto 1fr auto; background: #0d1b2d; border: 1px solid #243b56; border-radius: 24px; overflow: hidden; box-shadow: 0 24px 80px #0008; }
+    header { padding: 22px 26px; display: flex; justify-content: space-between; gap: 20px; border-bottom: 1px solid #243b56; }
+    h1 { margin: 0; font-size: 21px; } header p { margin: 5px 0 0; color: #91a8c4; font-size: 13px; }
+    .auth { display: flex; gap: 8px; align-items: center; } input, button { border: 1px solid #34506e; border-radius: 11px; background: #12263e; color: inherit; padding: 11px 13px; }
+    .auth input { width: 90px; }
+    #messages { overflow: auto; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+    .message { max-width: 78%; padding: 14px 16px; border-radius: 16px; line-height: 1.55; white-space: pre-wrap; }
+    .user { align-self: end; background: #316dca; } .assistant { background: #172b43; border: 1px solid #294560; }
+    .sources { margin-top: 9px; color: #8fb6e7; font-size: 12px; }
+    form { padding: 18px; border-top: 1px solid #243b56; display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    form input { min-width: 0; font-size: 15px; } button { cursor: pointer; background: #24a779; border-color: #24a779; font-weight: 700; }
+    button:disabled { opacity: .5; cursor: wait; }
+    @media (max-width: 600px) { header { flex-direction: column; } .auth input { width: 100%; } .message { max-width: 90%; } }
+  </style>
+</head>
+<body>
+<main>
+  <header><div><h1>SKALA HelpDesk AI</h1><p>규정 근거 · 실시간 주문 · 승인 게이트 · SSE</p></div>
+    <div class="auth"><input id="username" value="user1" aria-label="사용자"><input id="password" type="password" value="pass" aria-label="비밀번호"></div>
+  </header>
+  <section id="messages"><div class="message assistant">안녕하세요. 규정이나 주문에 관해 질문해 주세요.</div></section>
+  <form id="chat"><input id="question" maxlength="4000" placeholder="예: 단순 변심 반품은 며칠 이내인가요?" required><button>보내기</button></form>
+</main>
+<script>
+const messages = document.querySelector('#messages');
+const form = document.querySelector('#chat');
+const question = document.querySelector('#question');
+const button = form.querySelector('button');
+const sessionId = crypto.randomUUID();
+const add = (text, role) => { const el = document.createElement('div'); el.className = `message ${role}`; el.textContent = text; messages.append(el); messages.scrollTop = messages.scrollHeight; return el; };
+form.addEventListener('submit', async event => {
+  event.preventDefault(); const value = question.value.trim(); if (!value) return;
+  add(value, 'user'); question.value = ''; button.disabled = true; const answer = add('', 'assistant');
+  try {
+    const auth = btoa(`${document.querySelector('#username').value}:${document.querySelector('#password').value}`);
+    const response = await fetch('/api/chat/stream', { method: 'POST', headers: {'Content-Type':'application/json','Authorization':`Basic ${auth}`}, body: JSON.stringify({question:value, sessionId}) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = '';
+    while (true) { const {value: chunk, done} = await reader.read(); if (done) break; buffer += decoder.decode(chunk, {stream:true}); const frames = buffer.split('\n\n'); buffer = frames.pop();
+      for (const frame of frames) { const event = frame.match(/^event:(.+)$/m)?.[1]?.trim(); const raw = frame.match(/^data:(.+)$/m)?.[1]?.trim(); if (!raw) continue; const data = JSON.parse(raw);
+        if (event === 'token') answer.textContent += data.data;
+        if (event === 'sources' && data.data.sources?.length) { const src = document.createElement('div'); src.className='sources'; src.textContent='출처: '+data.data.sources.map(s=>`${s.document} (${s.version})`).join(', '); answer.append(src); }
+      }
+    }
+  } catch (error) { answer.textContent = `요청 실패: ${error.message}`; } finally { button.disabled = false; question.focus(); }
+});
+</script>
+</body>
+</html>

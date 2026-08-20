@@ -24,7 +24,9 @@ class MultiTurnTest {
             mock(ChatClient.class),
             chatMemory,
             mock(HelpDeskProperties.class),
-            mock(ToolCallTracker.class));
+            mock(ToolCallTracker.class),
+            mock(SemanticCache.class),
+            mock(FallbackService.class));
 
     @Test
     void conversationIdSeparatesTenantUserAndSession() {
