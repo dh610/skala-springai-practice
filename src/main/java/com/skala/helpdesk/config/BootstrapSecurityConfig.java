@@ -15,6 +15,7 @@ public class BootstrapSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/hello",
+                                "/api/admin/**",
                                 "/actuator/health",
                                 "/actuator/metrics/**",
                                 "/swagger-ui/**",

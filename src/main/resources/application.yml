@@ -37,7 +37,7 @@ spring:
 helpdesk:
   rag:
     top-k: 5
-    threshold: 0.62
+    threshold: 0.40
   memory:
     max-messages: 20
   tool:
