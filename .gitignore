@@ -24,6 +24,8 @@ PLAN.md
 
 # Local agent instructions and report notes
 AGENTS.md
-docs/
+# 루트의 보고서 노트만 제외한다. 앞의 슬래시가 없으면 src/main/resources/docs 까지
+# 함께 무시되어 RAG 규정 문서가 저장소에서 빠진다.
+/docs/
 
 work-dir
