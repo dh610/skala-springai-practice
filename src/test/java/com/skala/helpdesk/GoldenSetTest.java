@@ -12,14 +12,14 @@ import org.junit.jupiter.api.Test;
 class GoldenSetTest {
 
     @Test
-    void goldenSetHasTenCompleteUniqueCases() throws IOException {
+    void goldenSetHasSixteenCompleteUniqueCases() throws IOException {
         JsonNode cases = new ObjectMapper().readTree(
                 getClass().getResourceAsStream("/golden-set.json"));
         var ids = new HashSet<String>();
         var questions = new HashSet<String>();
 
         assertThat(cases.isArray()).isTrue();
-        assertThat(cases).hasSize(10);
+        assertThat(cases).hasSize(16);
         for (JsonNode testCase : cases) {
             assertThat(ids.add(testCase.path("id").asText())).isTrue();
             assertThat(questions.add(testCase.path("question").asText())).isTrue();

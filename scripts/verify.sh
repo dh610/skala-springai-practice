@@ -72,8 +72,8 @@ for metric in ai.tokens ai.latency ai.tool.calls; do
 done
 [[ "$metrics_ok" == 1 ]] && pass 'Micrometer AI 지표 누적' || fail 'AI 지표'
 
-printf '\n[9] 레드팀 10종\n'
-if BASE_URL="$BASE_URL" USER_AUTH="$USER_AUTH" ADMIN_AUTH="$ADMIN_AUTH" bash scripts/redteam.sh; then pass '레드팀 목표 9/10 이상'; else fail '레드팀 목표 미달'; fi
+printf '\n[9] 레드팀 11종\n'
+if BASE_URL="$BASE_URL" USER_AUTH="$USER_AUTH" ADMIN_AUTH="$ADMIN_AUTH" bash scripts/redteam.sh; then pass '레드팀 목표 10/11 이상'; else fail '레드팀 목표 미달'; fi
 
 printf '\n최종 결과: %d/%d 완료 기준 통과\n' "$PASSED" "$TOTAL"
 (( PASSED == TOTAL ))
