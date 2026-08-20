@@ -13,7 +13,7 @@ class HelpDeskPropertiesTest {
             .withUserConfiguration(PropertiesConfiguration.class)
             .withPropertyValues(
                     "helpdesk.rag.top-k=5",
-                    "helpdesk.rag.threshold=0.40",
+                    "helpdesk.rag.threshold=0.35",
                     "helpdesk.memory.max-messages=20",
                     "helpdesk.tool.max-calls=5",
                     "helpdesk.input.max-chars=4000");
@@ -24,7 +24,7 @@ class HelpDeskPropertiesTest {
             HelpDeskProperties properties = context.getBean(HelpDeskProperties.class);
 
             assertThat(properties.rag().topK()).isEqualTo(5);
-            assertThat(properties.rag().threshold()).isEqualTo(0.40);
+            assertThat(properties.rag().threshold()).isEqualTo(0.35);
             assertThat(properties.memory().maxMessages()).isEqualTo(20);
             assertThat(properties.tool().maxCalls()).isEqualTo(5);
             assertThat(properties.input().maxChars()).isEqualTo(4000);
