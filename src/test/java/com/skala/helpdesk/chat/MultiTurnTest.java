@@ -1,7 +1,9 @@
 package com.skala.helpdesk.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.List;
 
@@ -16,9 +18,10 @@ import org.springframework.ai.chat.messages.UserMessage;
 
 class MultiTurnTest {
 
+    private final ChatMemory chatMemory = mock(ChatMemory.class);
     private final HelpDeskService service = new HelpDeskService(
             mock(ChatClient.class),
-            mock(ChatMemory.class),
+            chatMemory,
             mock(HelpDeskProperties.class),
             mock(ToolCallTracker.class));
 
@@ -39,5 +42,20 @@ class MultiTurnTest {
 
         assertThat(service.forcedTool("환불로 접수해 주세요", history)).isEqualTo("createTicket");
         assertThat(service.forcedTool("환불로 접수해 주세요", List.of())).isNull();
+    }
+
+    @Test
+    void historyReadsOnlyTheAuthenticatedUsersConversationId() {
+        when(chatMemory.get("skala:user1:session-1")).thenReturn(List.of(
+                new UserMessage("안녕하세요"),
+                new AssistantMessage("안녕하세요. 무엇을 도와드릴까요?")));
+        when(chatMemory.get("skala:user2:session-1")).thenReturn(List.of());
+
+        assertThat(service.history("user1", "session-1"))
+                .extracting("role", "content")
+                .containsExactly(
+                        tuple("USER", "안녕하세요"),
+                        tuple("ASSISTANT", "안녕하세요. 무엇을 도와드릴까요?"));
+        assertThat(service.history("user2", "session-1")).isEmpty();
     }
 }

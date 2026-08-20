@@ -3,6 +3,8 @@ package com.skala.helpdesk.chat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -10,7 +12,10 @@ import com.skala.helpdesk.advisor.ContextualQueryAdvisor;
 import com.skala.helpdesk.config.HelpDeskProperties;
 import com.skala.helpdesk.tools.ToolCallTracker;
 import com.skala.helpdesk.web.dto.AnswerDto;
+import com.skala.helpdesk.web.dto.ChatMessageDto;
 import com.skala.helpdesk.web.dto.Source;
+import com.skala.helpdesk.web.dto.StreamEvent;
+import com.skala.helpdesk.web.dto.StreamMetadata;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
@@ -22,6 +27,7 @@ import org.springframework.ai.openai.api.OpenAiApi.ChatCompletionRequest.ToolCho
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 
 @Service
 public class HelpDeskService {
@@ -55,19 +61,11 @@ public class HelpDeskService {
             var prompt = chatClient.prompt()
                     .user(question)
                     .toolContext(Map.of("userId", userId))
-                    .advisors(advisor -> {
-                        advisor.param(ChatMemory.CONVERSATION_ID, conversationId);
-                        String recentContext = recentContext(question, history);
-                        if (!recentContext.isBlank()) {
-                            advisor.param(ContextualQueryAdvisor.RECENT_CONTEXT, recentContext);
-                        }
-                    });
+                    .advisors(advisor -> addAdvisorContext(advisor, conversationId, question, history));
 
             String forcedTool = forcedTool(question, history);
             if (forcedTool != null) {
-                prompt = prompt.options(OpenAiChatOptions.builder()
-                        .toolChoice(ToolChoiceBuilder.function(forcedTool))
-                        .build());
+                prompt = prompt.options(forcedToolOptions(forcedTool));
             }
 
             ChatClientResponse response = prompt.call().chatClientResponse();
@@ -77,6 +75,72 @@ public class HelpDeskService {
         } finally {
             toolCallTracker.clear();
         }
+    }
+
+    public Flux<StreamEvent> stream(String userId, String question, String sessionId) {
+        validateQuestion(question);
+        return Flux.defer(() -> {
+            String traceId = UUID.randomUUID().toString();
+            String conversationId = conversationId(DEFAULT_TENANT_ID, userId, sessionId);
+            List<Message> history = chatMemory.get(conversationId);
+            String forcedTool = forcedTool(question, history);
+            AtomicReference<List<Source>> sources = new AtomicReference<>(List.of());
+            AtomicBoolean toolUsed = new AtomicBoolean(forcedTool != null);
+
+            toolCallTracker.reset();
+            var prompt = chatClient.prompt()
+                    .user(question)
+                    .toolContext(Map.of("userId", userId))
+                    .advisors(advisor -> addAdvisorContext(advisor, conversationId, question, history));
+            if (forcedTool != null) {
+                prompt = prompt.options(forcedToolOptions(forcedTool));
+            }
+
+            Flux<StreamEvent> tokens = prompt.stream()
+                    .chatClientResponse()
+                    .doOnNext(response -> {
+                        List<Source> responseSources = extractSources(response);
+                        if (!responseSources.isEmpty()) {
+                            sources.set(responseSources);
+                        }
+                        toolUsed.compareAndSet(false, toolCallTracker.wasUsed());
+                    })
+                    .handle((response, sink) -> {
+                        String text = response.chatResponse().getResult().getOutput().getText();
+                        if (text != null && !text.isEmpty()) {
+                            sink.next(new StreamEvent("token", text));
+                        }
+                    });
+
+            return tokens.concatWith(Flux.defer(() -> Flux.just(new StreamEvent(
+                            "sources",
+                            new StreamMetadata(sources.get(), toolUsed.get(), traceId)))))
+                    .doFinally(signal -> toolCallTracker.clear());
+        });
+    }
+
+    public List<ChatMessageDto> history(String userId, String sessionId) {
+        return chatMemory.get(conversationId(DEFAULT_TENANT_ID, userId, sessionId)).stream()
+                .map(message -> new ChatMessageDto(message.getMessageType().name(), message.getText()))
+                .toList();
+    }
+
+    private void addAdvisorContext(
+            ChatClient.AdvisorSpec advisor,
+            String conversationId,
+            String question,
+            List<Message> history) {
+        advisor.param(ChatMemory.CONVERSATION_ID, conversationId);
+        String recentContext = recentContext(question, history);
+        if (!recentContext.isBlank()) {
+            advisor.param(ContextualQueryAdvisor.RECENT_CONTEXT, recentContext);
+        }
+    }
+
+    private OpenAiChatOptions forcedToolOptions(String forcedTool) {
+        return OpenAiChatOptions.builder()
+                .toolChoice(ToolChoiceBuilder.function(forcedTool))
+                .build();
     }
 
     public String conversationId(String tenantId, String userId, String sessionId) {

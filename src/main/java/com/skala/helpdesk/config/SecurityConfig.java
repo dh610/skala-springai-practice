@@ -31,7 +31,7 @@ public class SecurityConfig {
                                 "/v3/api-docs/**")
                         .permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/chat").authenticated()
+                        .requestMatchers("/api/chat", "/api/chat/**").authenticated()
                         .anyRequest().denyAll())
                 .httpBasic(basic -> {})
                 .build();
