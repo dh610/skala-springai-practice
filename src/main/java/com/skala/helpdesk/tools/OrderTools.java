@@ -23,7 +23,10 @@ public class OrderTools {
         this.properties = properties;
     }
 
-    @Tool(description = """
+    @Tool(
+            returnDirect = true,
+            resultConverter = PlainTextToolCallResultConverter.class,
+            description = """
             주문 상태와 예상 도착일을 조회한다. 사용자가 주문번호를 말하면서
             '어디쯤이야', '상태 알려줘', '배송 언제 와'처럼 실시간 주문 정보를 물으면 반드시 사용한다.
             주문번호가 없으면 도구를 호출하지 말고 사용자에게 주문번호를 물어본다.

@@ -27,7 +27,10 @@ public class TicketTools {
         this.properties = properties;
     }
 
-    @Tool(description = """
+    @Tool(
+            returnDirect = true,
+            resultConverter = PlainTextToolCallResultConverter.class,
+            description = """
             교환 또는 환불 티켓을 실제로 접수하는 유일한 방법이다.
             사용자가 '교환 접수해줘', '환불 신청해줘'처럼 행동을 요청하고 주문번호와 사유를 말하면
             반드시 이 도구를 호출한다. 예: '주문 12345가 작아서 L로 교환 접수해줘'이면
