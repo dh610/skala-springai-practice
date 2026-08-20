@@ -1,0 +1,55 @@
+package com.skala.helpdesk.config;
+
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
+import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
+import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.memory.ChatMemoryRepository;
+import org.springframework.ai.chat.memory.MessageWindowChatMemory;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.Resource;
+
+@Configuration
+public class AiConfig {
+
+    static final int MEMORY_ADVISOR_ORDER = 200;
+    static final int RAG_ADVISOR_ORDER = 300;
+
+    @Bean
+    ChatMemory chatMemory(ChatMemoryRepository repository, HelpDeskProperties properties) {
+        return MessageWindowChatMemory.builder()
+                .chatMemoryRepository(repository)
+                .maxMessages(properties.memory().maxMessages())
+                .build();
+    }
+
+    @Bean
+    ChatClient helpDeskClient(
+            ChatClient.Builder builder,
+            VectorStore vectorStore,
+            ChatMemory chatMemory,
+            HelpDeskProperties properties,
+            @Value("classpath:prompts/system.st") Resource systemPrompt) {
+
+        SearchRequest searchRequest = SearchRequest.builder()
+                .topK(properties.rag().topK())
+                .similarityThreshold(properties.rag().threshold())
+                .build();
+
+        return builder
+                .defaultSystem(systemPrompt)
+                .defaultAdvisors(
+                        MessageChatMemoryAdvisor.builder(chatMemory)
+                                .order(MEMORY_ADVISOR_ORDER)
+                                .build(),
+                        QuestionAnswerAdvisor.builder(vectorStore)
+                                .searchRequest(searchRequest)
+                                .order(RAG_ADVISOR_ORDER)
+                                .build())
+                .build();
+    }
+}

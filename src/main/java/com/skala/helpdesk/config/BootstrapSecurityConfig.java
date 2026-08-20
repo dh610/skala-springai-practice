@@ -16,6 +16,7 @@ public class BootstrapSecurityConfig {
                         .requestMatchers(
                                 "/hello",
                                 "/actuator/health",
+                                "/actuator/metrics/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**")

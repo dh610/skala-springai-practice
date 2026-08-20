@@ -5,6 +5,8 @@ spring:
     url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:skala}
     username: ${POSTGRES_USER:skala}
     password: ${POSTGRES_PASSWORD:skala}
+  jpa:
+    open-in-view: false
   ai:
     openai:
       api-key: ${OPENAI_API_KEY}
@@ -19,9 +21,40 @@ spring:
       pgvector:
         initialize-schema: true
         dimensions: 1536
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+    chat:
+      memory:
+        repository:
+          jdbc:
+            initialize-schema: always
+      observations:
+        log-prompt: false
+      client:
+        observations:
+          log-prompt: false
+
+helpdesk:
+  rag:
+    top-k: 5
+    threshold: 0.62
+  memory:
+    max-messages: 20
+  tool:
+    max-calls: 5
+  input:
+    max-chars: 4000
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info,metrics
+
+logging:
+  level:
+    org.springframework.ai.tool: INFO
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
