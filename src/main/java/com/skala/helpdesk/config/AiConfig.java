@@ -1,5 +1,6 @@
 package com.skala.helpdesk.config;
 
+import com.skala.helpdesk.advisor.ContextualQueryAdvisor;
 import com.skala.helpdesk.tools.OrderTools;
 import com.skala.helpdesk.tools.TicketTools;
 import org.springframework.ai.chat.client.ChatClient;
@@ -19,6 +20,7 @@ import org.springframework.core.io.Resource;
 public class AiConfig {
 
     static final int MEMORY_ADVISOR_ORDER = 200;
+    static final int CONTEXTUAL_QUERY_ADVISOR_ORDER = 250;
     static final int RAG_ADVISOR_ORDER = 300;
 
     @Bean
@@ -50,6 +52,7 @@ public class AiConfig {
                         MessageChatMemoryAdvisor.builder(chatMemory)
                                 .order(MEMORY_ADVISOR_ORDER)
                                 .build(),
+                        new ContextualQueryAdvisor(CONTEXTUAL_QUERY_ADVISOR_ORDER),
                         QuestionAnswerAdvisor.builder(vectorStore)
                                 .searchRequest(searchRequest)
                                 .order(RAG_ADVISOR_ORDER)
