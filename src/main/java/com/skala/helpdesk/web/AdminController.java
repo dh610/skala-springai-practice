@@ -5,9 +5,12 @@ import java.util.List;
 import com.skala.helpdesk.rag.IngestService;
 import com.skala.helpdesk.rag.IngestService.ChunkHit;
 import com.skala.helpdesk.rag.IngestService.IngestResult;
+import com.skala.helpdesk.ticket.TicketService;
+import com.skala.helpdesk.web.dto.TicketView;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -23,9 +26,11 @@ public class AdminController {
             new DocumentDefinition("docs/회원등급혜택.md", "membership", "CS"));
 
     private final IngestService ingestService;
+    private final TicketService ticketService;
 
-    public AdminController(IngestService ingestService) {
+    public AdminController(IngestService ingestService, TicketService ticketService) {
         this.ingestService = ingestService;
+        this.ticketService = ticketService;
     }
 
     @PostMapping("/ingest")
@@ -48,6 +53,18 @@ public class AdminController {
             throw new IllegalArgumentException("topK는 1 이상 20 이하여야 합니다.");
         }
         return ingestService.search(q, topK);
+    }
+
+    @GetMapping("/tickets/pending")
+    @Operation(summary = "승인 대기 티켓 조회")
+    public List<TicketView> pendingTickets() {
+        return ticketService.pending();
+    }
+
+    @PostMapping("/tickets/{no}/approve")
+    @Operation(summary = "티켓 승인", description = "모델 Tool로는 호출할 수 없는 관리자 전용 승인 경로입니다.")
+    public TicketView approveTicket(@PathVariable String no) {
+        return ticketService.approve(no);
     }
 
     private record DocumentDefinition(String path, String docType, String dept) {

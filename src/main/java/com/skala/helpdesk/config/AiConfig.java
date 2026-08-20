@@ -1,5 +1,7 @@
 package com.skala.helpdesk.config;
 
+import com.skala.helpdesk.tools.OrderTools;
+import com.skala.helpdesk.tools.TicketTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
@@ -33,6 +35,8 @@ public class AiConfig {
             VectorStore vectorStore,
             ChatMemory chatMemory,
             HelpDeskProperties properties,
+            OrderTools orderTools,
+            TicketTools ticketTools,
             @Value("classpath:prompts/system.st") Resource systemPrompt) {
 
         SearchRequest searchRequest = SearchRequest.builder()
@@ -50,6 +54,7 @@ public class AiConfig {
                                 .searchRequest(searchRequest)
                                 .order(RAG_ADVISOR_ORDER)
                                 .build())
+                .defaultTools(orderTools, ticketTools)
                 .build();
     }
 }

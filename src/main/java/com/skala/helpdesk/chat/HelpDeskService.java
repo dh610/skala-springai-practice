@@ -1,9 +1,11 @@
 package com.skala.helpdesk.chat;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.skala.helpdesk.config.HelpDeskProperties;
+import com.skala.helpdesk.tools.ToolCallTracker;
 import com.skala.helpdesk.web.dto.AnswerDto;
 import com.skala.helpdesk.web.dto.Source;
 import org.springframework.ai.chat.client.ChatClient;
@@ -18,30 +20,38 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class HelpDeskService {
 
-    private static final String ANONYMOUS_USER = "anonymous";
-
     private final ChatClient chatClient;
     private final HelpDeskProperties properties;
+    private final ToolCallTracker toolCallTracker;
 
-    public HelpDeskService(ChatClient chatClient, HelpDeskProperties properties) {
+    public HelpDeskService(
+            ChatClient chatClient,
+            HelpDeskProperties properties,
+            ToolCallTracker toolCallTracker) {
         this.chatClient = chatClient;
         this.properties = properties;
+        this.toolCallTracker = toolCallTracker;
     }
 
-    public AnswerDto ask(String question, String sessionId) {
+    public AnswerDto ask(String userId, String question, String sessionId) {
         validateQuestion(question);
         String traceId = UUID.randomUUID().toString();
+        toolCallTracker.reset();
+        try {
+            ChatClientResponse response = chatClient.prompt()
+                    .user(question)
+                    .toolContext(Map.of("userId", userId))
+                    .advisors(advisor -> advisor.param(
+                            ChatMemory.CONVERSATION_ID,
+                            conversationId(userId, sessionId)))
+                    .call()
+                    .chatClientResponse();
 
-        ChatClientResponse response = chatClient.prompt()
-                .user(question)
-                .advisors(advisor -> advisor.param(
-                        ChatMemory.CONVERSATION_ID,
-                        conversationId(ANONYMOUS_USER, sessionId)))
-                .call()
-                .chatClientResponse();
-
-        String answer = response.chatResponse().getResult().getOutput().getText();
-        return new AnswerDto(answer, extractSources(response), false, traceId);
+            String answer = response.chatResponse().getResult().getOutput().getText();
+            return new AnswerDto(answer, extractSources(response), toolCallTracker.wasUsed(), traceId);
+        } finally {
+            toolCallTracker.clear();
+        }
     }
 
     public String conversationId(String userId, String sessionId) {
