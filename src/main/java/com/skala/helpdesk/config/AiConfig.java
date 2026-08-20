@@ -3,6 +3,7 @@ package com.skala.helpdesk.config;
 import com.skala.helpdesk.advisor.AuditAdvisor;
 import com.skala.helpdesk.advisor.ContextualQueryAdvisor;
 import com.skala.helpdesk.advisor.SafetyAdvisor;
+import com.skala.helpdesk.advisor.TokenMeterAdvisor;
 import com.skala.helpdesk.audit.AuditLog;
 import com.skala.helpdesk.tools.OrderTools;
 import com.skala.helpdesk.tools.TicketTools;
@@ -14,6 +15,7 @@ import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -43,6 +45,7 @@ public class AiConfig {
             OrderTools orderTools,
             TicketTools ticketTools,
             AuditLog auditLog,
+            MeterRegistry meterRegistry,
             @Value("classpath:prompts/system.st") Resource systemPrompt) {
 
         SearchRequest searchRequest = SearchRequest.builder()
@@ -62,7 +65,8 @@ public class AiConfig {
                         QuestionAnswerAdvisor.builder(vectorStore)
                                 .searchRequest(searchRequest)
                                 .order(RAG_ADVISOR_ORDER)
-                                .build())
+                                .build(),
+                        new TokenMeterAdvisor(meterRegistry))
                 .defaultTools(orderTools, ticketTools)
                 .build();
     }

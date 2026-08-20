@@ -50,9 +50,11 @@ public class AuditAdvisor implements CallAdvisor, StreamAdvisor {
 
         return chain.nextStream(request)
                 .doOnNext(response -> {
-                    String text = response.chatResponse().getResult().getOutput().getText();
-                    if (text != null) {
-                        answer.append(text);
+                    if (response.chatResponse().getResult() != null) {
+                        String text = response.chatResponse().getResult().getOutput().getText();
+                        if (text != null) {
+                            answer.append(text);
+                        }
                     }
                     retrievedCount[0] = retrievedCount(response);
                     blocked[0] = Boolean.TRUE.equals(response.context().get(SafetyAdvisor.BLOCKED));

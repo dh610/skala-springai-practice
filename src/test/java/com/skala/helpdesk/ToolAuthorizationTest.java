@@ -14,6 +14,8 @@ import com.skala.helpdesk.repository.OrderRepository;
 import com.skala.helpdesk.repository.entity.Order;
 import com.skala.helpdesk.tools.OrderTools;
 import com.skala.helpdesk.tools.ToolCallTracker;
+import com.skala.helpdesk.tools.ToolMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
@@ -31,7 +33,12 @@ class ToolAuthorizationTest {
                 new HelpDeskProperties.Memory(20),
                 new HelpDeskProperties.Tool(5),
                 new HelpDeskProperties.Input(4000));
-        orderTools = new OrderTools(orderRepository, new ToolCallTracker(), properties, new AuditLog());
+        orderTools = new OrderTools(
+                orderRepository,
+                new ToolCallTracker(),
+                properties,
+                new AuditLog(),
+                new ToolMetrics(new SimpleMeterRegistry()));
     }
 
     @Test

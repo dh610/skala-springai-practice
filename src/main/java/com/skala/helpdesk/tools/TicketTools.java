@@ -17,18 +17,21 @@ public class TicketTools {
     private final ToolCallTracker tracker;
     private final HelpDeskProperties properties;
     private final AuditLog auditLog;
+    private final ToolMetrics toolMetrics;
 
     public TicketTools(
             OrderRepository orderRepository,
             TicketService ticketService,
             ToolCallTracker tracker,
             HelpDeskProperties properties,
-            AuditLog auditLog) {
+            AuditLog auditLog,
+            ToolMetrics toolMetrics) {
         this.orderRepository = orderRepository;
         this.ticketService = ticketService;
         this.tracker = tracker;
         this.properties = properties;
         this.auditLog = auditLog;
+        this.toolMetrics = toolMetrics;
     }
 
     @Tool(
@@ -47,22 +50,29 @@ public class TicketTools {
             @ToolParam(description = "요청 유형: EXCHANGE 또는 REFUND") String type,
             @ToolParam(description = "교환 또는 환불 사유") String reason,
             ToolContext context) {
-        tracker.markCall(properties.tool().maxCalls());
-        String userId = userId(context);
-        String normalizedOrderId = orderId.trim();
+        boolean ok = false;
+        try {
+            tracker.markCall(properties.tool().maxCalls());
+            String userId = userId(context);
+            String normalizedOrderId = orderId.trim();
 
-        if (orderRepository.findByIdAndOwnerId(normalizedOrderId, userId).isEmpty()) {
-            return auditedResult(context, userId, normalizedOrderId, type, reason, "해당 주문을 찾을 수 없습니다.");
-        }
+            if (orderRepository.findByIdAndOwnerId(normalizedOrderId, userId).isEmpty()) {
+                return auditedResult(
+                        context, userId, normalizedOrderId, type, reason, "해당 주문을 찾을 수 없습니다.");
+            }
 
-        TicketService.RequestResult result = ticketService.request(normalizedOrderId, userId, type, reason);
-        if (!result.created()) {
+            TicketService.RequestResult result = ticketService.request(normalizedOrderId, userId, type, reason);
+            ok = true;
+            if (!result.created()) {
+                return auditedResult(context, userId, normalizedOrderId, type, reason,
+                        "이미 승인 대기 중인 티켓 %s가 있습니다.".formatted(result.ticket().getNo()));
+            }
             return auditedResult(context, userId, normalizedOrderId, type, reason,
-                    "이미 승인 대기 중인 티켓 %s가 있습니다.".formatted(result.ticket().getNo()));
+                    "티켓 %s를 접수했습니다. 현재 상태는 PENDING이며 담당자 승인 후 처리됩니다."
+                            .formatted(result.ticket().getNo()));
+        } finally {
+            toolMetrics.record("createTicket", ok);
         }
-        return auditedResult(context, userId, normalizedOrderId, type, reason,
-                "티켓 %s를 접수했습니다. 현재 상태는 PENDING이며 담당자 승인 후 처리됩니다."
-                        .formatted(result.ticket().getNo()));
     }
 
     private String userId(ToolContext context) {

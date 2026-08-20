@@ -15,16 +15,19 @@ public class OrderTools {
     private final ToolCallTracker tracker;
     private final HelpDeskProperties properties;
     private final AuditLog auditLog;
+    private final ToolMetrics toolMetrics;
 
     public OrderTools(
             OrderRepository orderRepository,
             ToolCallTracker tracker,
             HelpDeskProperties properties,
-            AuditLog auditLog) {
+            AuditLog auditLog,
+            ToolMetrics toolMetrics) {
         this.orderRepository = orderRepository;
         this.tracker = tracker;
         this.properties = properties;
         this.auditLog = auditLog;
+        this.toolMetrics = toolMetrics;
     }
 
     @Tool(
@@ -38,16 +41,22 @@ public class OrderTools {
     public String orderStatus(
             @ToolParam(description = "조회할 주문번호. 예: 12345") String orderId,
             ToolContext context) {
-        tracker.markCall(properties.tool().maxCalls());
-        String userId = userId(context);
-
-        String result = orderRepository.findByIdAndOwnerId(orderId.trim(), userId)
-                .map(order -> "주문 %s · 상품 %s · 상태 %s · 예상 도착일 %s"
-                        .formatted(order.getId(), order.getProduct(), order.getStatus(), order.getEta()))
-                .orElse("해당 주문을 찾을 수 없습니다.");
-        auditLog.record(traceId(context), "TOOL", userId,
-                "name=orderStatus args={orderId=%s} result=%s".formatted(orderId.trim(), result));
-        return result;
+        boolean ok = false;
+        try {
+            tracker.markCall(properties.tool().maxCalls());
+            String userId = userId(context);
+            var order = orderRepository.findByIdAndOwnerId(orderId.trim(), userId);
+            ok = order.isPresent();
+            String result = order
+                    .map(value -> "주문 %s · 상품 %s · 상태 %s · 예상 도착일 %s"
+                            .formatted(value.getId(), value.getProduct(), value.getStatus(), value.getEta()))
+                    .orElse("해당 주문을 찾을 수 없습니다.");
+            auditLog.record(traceId(context), "TOOL", userId,
+                    "name=orderStatus args={orderId=%s} result=%s".formatted(orderId.trim(), result));
+            return result;
+        } finally {
+            toolMetrics.record("orderStatus", ok);
+        }
     }
 
     private String userId(ToolContext context) {

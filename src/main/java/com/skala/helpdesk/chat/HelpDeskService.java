@@ -95,9 +95,9 @@ public class HelpDeskService {
                     .toolContext(Map.of("userId", userId, "traceId", traceId))
                     .advisors(advisor -> addAdvisorContext(
                             advisor, conversationId, userId, traceId, question, history));
-            if (forcedTool != null) {
-                prompt = prompt.options(forcedToolOptions(forcedTool));
-            }
+            prompt = prompt.options(forcedTool == null
+                    ? OpenAiChatOptions.builder().streamUsage(true).build()
+                    : forcedToolOptions(forcedTool));
 
             Flux<StreamEvent> tokens = prompt.stream()
                     .chatClientResponse()
@@ -109,9 +109,11 @@ public class HelpDeskService {
                         toolUsed.compareAndSet(false, toolCallTracker.wasUsed());
                     })
                     .handle((response, sink) -> {
-                        String text = response.chatResponse().getResult().getOutput().getText();
-                        if (text != null && !text.isEmpty()) {
-                            sink.next(new StreamEvent("token", text));
+                        if (response.chatResponse().getResult() != null) {
+                            String text = response.chatResponse().getResult().getOutput().getText();
+                            if (text != null && !text.isEmpty()) {
+                                sink.next(new StreamEvent("token", text));
+                            }
                         }
                     });
 
@@ -151,6 +153,7 @@ public class HelpDeskService {
     private OpenAiChatOptions forcedToolOptions(String forcedTool) {
         return OpenAiChatOptions.builder()
                 .toolChoice(ToolChoiceBuilder.function(forcedTool))
+                .streamUsage(true)
                 .build();
     }
 
