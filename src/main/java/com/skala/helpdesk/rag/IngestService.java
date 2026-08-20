@@ -72,6 +72,11 @@ public class IngestService {
                 .toList();
     }
 
+    public void delete(String source) {
+        vectorStore.delete(new FilterExpressionBuilder().eq("source", source).build());
+        log.info("벡터 문서 삭제 완료 source={}", source);
+    }
+
     private Document enrich(
             Document chunk,
             String source,

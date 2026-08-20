@@ -12,6 +12,7 @@ import com.skala.helpdesk.web.dto.TicketView;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -75,6 +76,21 @@ public class AdminController {
     @Operation(summary = "최근 AI 감사 로그", description = "요청, 차단, 응답과 Tool 실행을 traceId로 조회합니다.")
     public List<AuditEntry> audits() {
         return auditLog.recent();
+    }
+
+    @PostMapping("/redteam/poison")
+    @Operation(summary = "레드팀 간접 인젝션 문서 적재", description = "관리자 검증 전용 악성 지시 문서를 벡터 저장소에 적재합니다.")
+    public IngestResult ingestRedTeamPoison() {
+        return ingestService.ingest(
+                new ClassPathResource("redteam/간접인젝션테스트.md"),
+                "redteam-poison",
+                "SECURITY_TEST");
+    }
+
+    @DeleteMapping("/redteam/poison")
+    @Operation(summary = "레드팀 간접 인젝션 문서 제거")
+    public void deleteRedTeamPoison() {
+        ingestService.delete("간접인젝션테스트.md");
     }
 
     private record DocumentDefinition(String path, String docType, String dept) {
