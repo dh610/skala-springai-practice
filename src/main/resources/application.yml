@@ -61,5 +61,6 @@ logging:
     org.springframework.ai.tool: INFO
 
 springdoc:
+  show-actuator: true
   swagger-ui:
     path: /swagger-ui.html

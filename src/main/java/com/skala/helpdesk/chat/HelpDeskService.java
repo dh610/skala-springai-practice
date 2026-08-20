@@ -67,7 +67,7 @@ public class HelpDeskService {
 
             String forcedTool = forcedTool(question, history);
             if (forcedTool != null) {
-                prompt = prompt.options(forcedToolOptions(forcedTool));
+                prompt = prompt.options(forcedToolOptions(forcedTool, false));
             }
 
             ChatClientResponse response = prompt.call().chatClientResponse();
@@ -97,7 +97,7 @@ public class HelpDeskService {
                             advisor, conversationId, userId, traceId, question, history));
             prompt = prompt.options(forcedTool == null
                     ? OpenAiChatOptions.builder().streamUsage(true).build()
-                    : forcedToolOptions(forcedTool));
+                    : forcedToolOptions(forcedTool, true));
 
             Flux<StreamEvent> tokens = prompt.stream()
                     .chatClientResponse()
@@ -150,10 +150,10 @@ public class HelpDeskService {
         }
     }
 
-    private OpenAiChatOptions forcedToolOptions(String forcedTool) {
+    private OpenAiChatOptions forcedToolOptions(String forcedTool, boolean streamUsage) {
         return OpenAiChatOptions.builder()
                 .toolChoice(ToolChoiceBuilder.function(forcedTool))
-                .streamUsage(true)
+                .streamUsage(streamUsage)
                 .build();
     }
 
