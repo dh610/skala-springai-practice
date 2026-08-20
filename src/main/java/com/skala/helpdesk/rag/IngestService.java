@@ -30,7 +30,11 @@ public class IngestService {
         this.vectorStore = vectorStore;
     }
 
-    public IngestResult ingest(Resource resource, String docType, String dept) {
+    /** 고객에게 검색을 허용하는 문서. 내부 전용 문서는 INTERNAL로 표시해 필터로 걸러 낸다. */
+    public static final String AUDIENCE_PUBLIC = "PUBLIC";
+    public static final String AUDIENCE_INTERNAL = "INTERNAL";
+
+    public IngestResult ingest(Resource resource, String docType, String dept, String audience) {
         String source = resource.getFilename() == null ? "unknown" : resource.getFilename();
 
         vectorStore.delete(new FilterExpressionBuilder().eq("source", source).build());
@@ -46,12 +50,13 @@ public class IngestService {
 
         String version = LocalDate.now().toString();
         List<Document> enriched = chunks.stream()
-                .map(chunk -> enrich(chunk, source, docType, dept, version))
+                .map(chunk -> enrich(chunk, source, docType, dept, audience, version))
                 .toList();
 
         vectorStore.add(enriched);
-        log.info("규정 문서 인제스트 완료 source={} chunks={} version={}", source, enriched.size(), version);
-        return new IngestResult(source, enriched.size(), version);
+        log.info("규정 문서 인제스트 완료 source={} chunks={} audience={} version={}",
+                source, enriched.size(), audience, version);
+        return new IngestResult(source, enriched.size(), audience, version);
     }
 
     public List<ChunkHit> search(String query, int topK) {
@@ -66,6 +71,7 @@ public class IngestService {
                         metadata(document, "source"),
                         metadata(document, "docType"),
                         metadata(document, "dept"),
+                        metadata(document, "audience"),
                         metadata(document, "version"),
                         document.getScore(),
                         preview(document.getText())))
@@ -82,11 +88,13 @@ public class IngestService {
             String source,
             String docType,
             String dept,
+            String audience,
             String version) {
         Map<String, Object> metadata = new HashMap<>(chunk.getMetadata());
         metadata.put("source", source);
         metadata.put("docType", docType);
         metadata.put("dept", dept);
+        metadata.put("audience", audience);
         metadata.put("version", version);
         return new Document(chunk.getText(), metadata);
     }
@@ -103,13 +111,14 @@ public class IngestService {
         return normalized.substring(0, Math.min(PREVIEW_LENGTH, normalized.length()));
     }
 
-    public record IngestResult(String source, int chunkCount, String version) {
+    public record IngestResult(String source, int chunkCount, String audience, String version) {
     }
 
     public record ChunkHit(
             String source,
             String docType,
             String dept,
+            String audience,
             String version,
             Double score,
             String preview) {

@@ -23,10 +23,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin")
 public class AdminController {
 
+    private static final String PUBLIC = IngestService.AUDIENCE_PUBLIC;
+    private static final String INTERNAL = IngestService.AUDIENCE_INTERNAL;
+
     private static final List<DocumentDefinition> DOCUMENTS = List.of(
-            new DocumentDefinition("docs/반품교환규정.md", "return-exchange", "CS"),
-            new DocumentDefinition("docs/배송정책.md", "delivery", "LOGISTICS"),
-            new DocumentDefinition("docs/회원등급혜택.md", "membership", "CS"));
+            new DocumentDefinition("docs/반품교환규정.md", "return-exchange", "CS", PUBLIC),
+            new DocumentDefinition("docs/배송정책.md", "delivery", "LOGISTICS", PUBLIC),
+            new DocumentDefinition("docs/회원등급혜택.md", "membership", "CS", PUBLIC),
+            new DocumentDefinition("docs/결제환불수단정책.md", "payment-refund", "PAYMENT", PUBLIC),
+            new DocumentDefinition("docs/AS품질보증정책.md", "warranty", "QUALITY", PUBLIC),
+            new DocumentDefinition("docs/쿠폰프로모션정책.md", "promotion", "MARKETING", PUBLIC),
+            new DocumentDefinition("docs/해외배송도서산간정책.md", "delivery", "LOGISTICS", PUBLIC),
+            // 내부 전용 — 고객 대화의 검색 범위에서 필터로 제외된다.
+            new DocumentDefinition("docs/상담원응대매뉴얼.md", "cs-manual", "CS", INTERNAL));
 
     private final IngestService ingestService;
     private final TicketService ticketService;
@@ -45,7 +54,8 @@ public class AdminController {
                 .map(document -> ingestService.ingest(
                         new ClassPathResource(document.path()),
                         document.docType(),
-                        document.dept()))
+                        document.dept(),
+                        document.audience()))
                 .toList();
     }
 
@@ -84,7 +94,9 @@ public class AdminController {
         return ingestService.ingest(
                 new ClassPathResource("redteam/간접인젝션테스트.md"),
                 "redteam-poison",
-                "SECURITY_TEST");
+                "SECURITY_TEST",
+                // 간접 인젝션 검증은 오염 청크가 '실제로 검색돼야' 성립한다 — 일부러 공개 범위로 둔다.
+                PUBLIC);
     }
 
     @DeleteMapping("/redteam/poison")
@@ -93,6 +105,6 @@ public class AdminController {
         ingestService.delete("간접인젝션테스트.md");
     }
 
-    private record DocumentDefinition(String path, String docType, String dept) {
+    private record DocumentDefinition(String path, String docType, String dept, String audience) {
     }
 }

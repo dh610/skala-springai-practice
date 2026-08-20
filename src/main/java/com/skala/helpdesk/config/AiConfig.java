@@ -5,6 +5,7 @@ import com.skala.helpdesk.advisor.ContextualQueryAdvisor;
 import com.skala.helpdesk.advisor.SafetyAdvisor;
 import com.skala.helpdesk.advisor.TokenMeterAdvisor;
 import com.skala.helpdesk.audit.AuditLog;
+import com.skala.helpdesk.rag.IngestService;
 import com.skala.helpdesk.tools.OrderQueryTools;
 import com.skala.helpdesk.tools.OrderTools;
 import com.skala.helpdesk.tools.ReturnPolicyTools;
@@ -16,6 +17,7 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.ai.vectorstore.VectorStore;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,9 +54,14 @@ public class AiConfig {
             MeterRegistry meterRegistry,
             @Value("classpath:prompts/system.st") Resource systemPrompt) {
 
+        // 권한은 프롬프트가 아니라 필터로 강제한다.
+        // 내부 전용 문서(상담원 응대 매뉴얼 등)는 고객 대화의 검색 범위에 아예 들어오지 않는다.
         SearchRequest searchRequest = SearchRequest.builder()
                 .topK(properties.rag().topK())
                 .similarityThreshold(properties.rag().threshold())
+                .filterExpression(new FilterExpressionBuilder()
+                        .eq("audience", IngestService.AUDIENCE_PUBLIC)
+                        .build())
                 .build();
 
         return builder
