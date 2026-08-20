@@ -1,0 +1,23 @@
+# Build outputs
+build/
+.gradle/
+out/
+
+# IDE and local tooling
+.idea/
+*.iml
+.vscode/
+.claude/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+**/*.key
+
+# Logs and OS metadata
+*.log
+.DS_Store
+
+# Local implementation plan
+PLAN.md

@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: skala-helpdesk-ai
+  datasource:
+    url: jdbc:postgresql://localhost:5432/${POSTGRES_DB:skala}
+    username: ${POSTGRES_USER:skala}
+    password: ${POSTGRES_PASSWORD:skala}
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        options:
+          model: gpt-4o-mini
+          temperature: 0.2
+      embedding:
+        options:
+          model: text-embedding-3-small
+    vectorstore:
+      pgvector:
+        initialize-schema: true
+        dimensions: 1536
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
