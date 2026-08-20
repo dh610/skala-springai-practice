@@ -39,6 +39,11 @@ public class Ticket {
         this.createdAt = createdAt;
     }
 
+    /** 아직 승인 전인 티켓만 취소할 수 있다 — 승인된 처리는 되돌리지 않는다. */
+    public void cancel() {
+        this.status = "CANCELLED";
+    }
+
     public void approve() {
         this.status = "APPROVED";
     }
