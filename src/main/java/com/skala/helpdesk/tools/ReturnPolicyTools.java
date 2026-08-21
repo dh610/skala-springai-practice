@@ -63,7 +63,7 @@ public class ReturnPolicyTools {
             ToolContext context) {
         boolean ok = false;
         try {
-            tracker.markCall(properties.tool().maxCalls());
+            tracker.markCall(ToolSupport.traceId(context), properties.tool().maxCalls());
             String userId = ToolSupport.userId(context);
             Order order = orderRepository.findByIdAndOwnerId(orderId.trim(), userId).orElse(null);
             if (order == null) {
@@ -93,7 +93,7 @@ public class ReturnPolicyTools {
             ToolContext context) {
         boolean ok = false;
         try {
-            tracker.markCall(properties.tool().maxCalls());
+            tracker.markCall(ToolSupport.traceId(context), properties.tool().maxCalls());
             String userId = ToolSupport.userId(context);
             Order order = orderRepository.findByIdAndOwnerId(orderId.trim(), userId).orElse(null);
             if (order == null) {
@@ -128,7 +128,7 @@ public class ReturnPolicyTools {
     public String myMembership(ToolContext context) {
         boolean ok = false;
         try {
-            tracker.markCall(properties.tool().maxCalls());
+            tracker.markCall(ToolSupport.traceId(context), properties.tool().maxCalls());
             String userId = ToolSupport.userId(context);
             Member member = memberRepository.findByUserId(userId).orElse(null);
             ok = member != null;

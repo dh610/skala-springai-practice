@@ -58,7 +58,7 @@ public class OrderQueryTools {
     public String listMyOrders(ToolContext context) {
         boolean ok = false;
         try {
-            tracker.markCall(properties.tool().maxCalls(), true);
+            tracker.markCall(ToolSupport.traceId(context), properties.tool().maxCalls(), true);
             String userId = ToolSupport.userId(context);
             List<Order> orders = orderRepository.findByOwnerIdOrderByIdDesc(userId);
             ok = !orders.isEmpty();
@@ -91,7 +91,7 @@ public class OrderQueryTools {
             ToolContext context) {
         boolean ok = false;
         try {
-            tracker.markCall(properties.tool().maxCalls(), true);
+            tracker.markCall(ToolSupport.traceId(context), properties.tool().maxCalls(), true);
             String userId = ToolSupport.userId(context);
             Order order = orderRepository.findByIdAndOwnerId(orderId.trim(), userId).orElse(null);
             if (order == null) {

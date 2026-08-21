@@ -44,7 +44,7 @@ public class OrderTools {
             ToolContext context) {
         boolean ok = false;
         try {
-            tracker.markCall(properties.tool().maxCalls(), true);
+            tracker.markCall(ToolSupport.traceId(context), properties.tool().maxCalls(), true);
             String userId = ToolSupport.userId(context);
             var order = orderRepository.findByIdAndOwnerId(orderId.trim(), userId);
             ok = order.isPresent();

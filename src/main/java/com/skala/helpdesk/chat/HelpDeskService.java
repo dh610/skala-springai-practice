@@ -73,7 +73,7 @@ public class HelpDeskService {
                 return new AnswerDto(cached.answer(), cached.sources(), false, traceId);
             }
         }
-        toolCallTracker.reset();
+        toolCallTracker.begin(traceId);
         try {
             ChatClientResponse response = chatClient.prompt()
                     .user(question)
@@ -84,11 +84,11 @@ public class HelpDeskService {
                     .chatClientResponse();
 
             String answer = response.chatResponse().getResult().getOutput().getText();
-            boolean toolUsed = toolCallTracker.wasUsed();
+            boolean toolUsed = toolCallTracker.wasUsed(traceId);
             // returnDirect 도구가 답을 만들었으면 근거는 도구 결과뿐이므로 출처를 붙이지 않는다.
             // 반대로 판정·계산 도구는 모델이 규정을 근거로 설명하므로 출처가 그대로 살아 있다.
             List<Source> sources =
-                    toolCallTracker.usedDirectReturn() ? List.of() : extractSources(response);
+                    toolCallTracker.usedDirectReturn(traceId) ? List.of() : extractSources(response);
             if (cacheEligible && !toolUsed) {
                 semanticCache.put(question, answer, sources);
             }
@@ -98,7 +98,7 @@ public class HelpDeskService {
             chatMemory.add(conversationId, new AssistantMessage(fallback.answer()));
             return fallback;
         } finally {
-            toolCallTracker.clear();
+            toolCallTracker.end(traceId);
         }
     }
 
@@ -122,7 +122,7 @@ public class HelpDeskService {
             AtomicReference<List<Source>> sources = new AtomicReference<>(List.of());
             AtomicBoolean toolUsed = new AtomicBoolean(false);
 
-            toolCallTracker.reset();
+            toolCallTracker.begin(traceId);
             var prompt = chatClient.prompt()
                     .user(question)
                     .toolContext(Map.of("userId", userId, "traceId", traceId))
@@ -138,7 +138,7 @@ public class HelpDeskService {
                         if (!responseSources.isEmpty()) {
                             sources.set(responseSources);
                         }
-                        toolUsed.compareAndSet(false, toolCallTracker.wasUsed());
+                        toolUsed.compareAndSet(false, toolCallTracker.wasUsed(traceId));
                     })
                     .handle((response, sink) -> {
                         if (response.chatResponse().getResult() != null) {
@@ -152,10 +152,10 @@ public class HelpDeskService {
             return tokens.concatWith(Flux.defer(() -> Flux.just(new StreamEvent(
                             "sources",
                             new StreamMetadata(
-                                    toolCallTracker.usedDirectReturn() ? List.of() : sources.get(),
+                                    toolCallTracker.usedDirectReturn(traceId) ? List.of() : sources.get(),
                                     toolUsed.get(),
                                     traceId)))))
-                    .doFinally(signal -> toolCallTracker.clear());
+                    .doFinally(signal -> toolCallTracker.end(traceId));
         });
     }
 

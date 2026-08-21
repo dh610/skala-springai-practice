@@ -55,6 +55,7 @@ class ExtendedToolsTest {
                 new HelpDeskProperties.Input(4000),
                 new HelpDeskProperties.Cache(true, 0.92, 200));
         ToolCallTracker tracker = new ToolCallTracker();
+        tracker.begin("test-trace");
         AuditLog auditLog = new AuditLog();
         ToolMetrics metrics = new ToolMetrics(new SimpleMeterRegistry());
 
@@ -219,6 +220,6 @@ class ExtendedToolsTest {
     }
 
     private ToolContext contextOf(String userId) {
-        return new ToolContext(Map.of("userId", userId));
+        return new ToolContext(Map.of("userId", userId, "traceId", "test-trace"));
     }
 }

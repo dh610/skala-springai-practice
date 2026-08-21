@@ -15,6 +15,7 @@ import com.skala.helpdesk.repository.OrderRepository;
 import com.skala.helpdesk.repository.entity.Order;
 import com.skala.helpdesk.tools.OrderTools;
 import com.skala.helpdesk.tools.ToolCallTracker;
+import com.skala.helpdesk.tools.ToolCallTracker;
 import com.skala.helpdesk.tools.ToolMetrics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,7 +38,7 @@ class ToolAuthorizationTest {
                 new HelpDeskProperties.Cache(true, 0.92, 200));
         orderTools = new OrderTools(
                 orderRepository,
-                new ToolCallTracker(),
+                tracker(),
                 properties,
                 new AuditLog(),
                 new ToolMetrics(new SimpleMeterRegistry()));
@@ -84,7 +85,13 @@ class ToolAuthorizationTest {
                 .hasMessageContaining("도구 호출 한도");
     }
 
+    private ToolCallTracker tracker() {
+        ToolCallTracker tracker = new ToolCallTracker();
+        tracker.begin("test-trace");
+        return tracker;
+    }
+
     private ToolContext contextOf(String userId) {
-        return new ToolContext(Map.of("userId", userId));
+        return new ToolContext(Map.of("userId", userId, "traceId", "test-trace"));
     }
 }

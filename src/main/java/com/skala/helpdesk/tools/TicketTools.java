@@ -56,7 +56,7 @@ public class TicketTools {
             ToolContext context) {
         boolean ok = false;
         try {
-            tracker.markCall(properties.tool().maxCalls(), true);
+            tracker.markCall(ToolSupport.traceId(context), properties.tool().maxCalls(), true);
             String userId = ToolSupport.userId(context);
             String normalizedOrderId = orderId.trim();
 
@@ -104,7 +104,7 @@ public class TicketTools {
             ToolContext context) {
         boolean ok = false;
         try {
-            tracker.markCall(properties.tool().maxCalls(), true);
+            tracker.markCall(ToolSupport.traceId(context), properties.tool().maxCalls(), true);
             String userId = ToolSupport.userId(context);
             String normalized = ticketNo.trim();
 
