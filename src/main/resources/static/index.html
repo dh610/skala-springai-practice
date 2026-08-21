@@ -46,10 +46,34 @@ form.addEventListener('submit', async event => {
     const response = await fetch('/api/chat/stream', { method: 'POST', headers: {'Content-Type':'application/json','Authorization':`Basic ${auth}`}, body: JSON.stringify({question:value, sessionId}) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = '';
-    while (true) { const {value: chunk, done} = await reader.read(); if (done) break; buffer += decoder.decode(chunk, {stream:true}); const frames = buffer.split('\n\n'); buffer = frames.pop();
-      for (const frame of frames) { const event = frame.match(/^event:(.+)$/m)?.[1]?.trim(); const raw = frame.match(/^data:(.+)$/m)?.[1]?.trim(); if (!raw) continue; const data = JSON.parse(raw);
-        if (event === 'token') answer.textContent += data.data;
-        if (event === 'sources' && data.data.sources?.length) { const src = document.createElement('div'); src.className='sources'; src.textContent='출처: '+data.data.sources.map(s=>`${s.document} (${s.version})`).join(', '); answer.append(src); }
+    while (true) {
+      const {value: chunk, done} = await reader.read(); if (done) break;
+      buffer += decoder.decode(chunk, {stream:true});
+      const frames = buffer.split('\n\n'); buffer = frames.pop();
+      for (const frame of frames) {
+        const name = frame.match(/^event:(.*)$/m)?.[1]?.trim();
+        // data 줄은 여러 개일 수 있고, 토큰은 JSON이 아니라 평문이다.
+        // 이 서버는 "data:" 뒤에 공백을 넣지 않는다. 토큰의 앞 공백은 답변의 일부이므로
+        // trim 하거나 한 칸을 떼면 단어 사이가 전부 붙어 버린다 — 원문 그대로 쓴다.
+        const lines = [...frame.matchAll(/^data:(.*)$/gm)].map(m => m[1]);
+        if (!lines.length) continue;
+        const payload = lines.join('\n');
+        if (name === 'token') { answer.textContent += payload; messages.scrollTop = messages.scrollHeight; }
+        else if (name === 'sources') {
+          let meta; try { meta = JSON.parse(payload); } catch { continue; }
+          if (meta.sources?.length) {
+            const src = document.createElement('div');
+            src.className = 'sources';
+            src.textContent = '출처: ' + meta.sources.map(s => `${s.document} (${s.version})`).join(', ');
+            answer.append(src);
+          }
+          if (meta.toolUsed) {
+            const tag = document.createElement('div');
+            tag.className = 'sources';
+            tag.textContent = 'Tool 사용됨';
+            answer.append(tag);
+          }
+        }
       }
     }
   } catch (error) { answer.textContent = `요청 실패: ${error.message}`; } finally { button.disabled = false; question.focus(); }
