@@ -34,7 +34,7 @@ import reactor.core.publisher.Flux;
 @Service
 public class HelpDeskService {
 
-    static final String DEFAULT_TENANT_ID = "skala";
+    public static final String DEFAULT_TENANT_ID = "skala";
     private static final Pattern ORDER_ID_PATTERN = Pattern.compile("\\b(\\d{5,})\\b");
 
     private final ChatClient chatClient;

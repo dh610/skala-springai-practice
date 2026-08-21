@@ -45,6 +45,7 @@ helpdesk:
     threshold: 0.35
   memory:
     max-messages: 20
+    retention-days: 30
   tool:
     max-calls: 5
   input:

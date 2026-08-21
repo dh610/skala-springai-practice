@@ -13,7 +13,7 @@ public record HelpDeskProperties(
     public record Rag(int topK, double threshold) {
     }
 
-    public record Memory(int maxMessages) {
+    public record Memory(int maxMessages, int retentionDays) {
     }
 
     public record Tool(int maxCalls) {

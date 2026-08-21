@@ -50,7 +50,7 @@ class ExtendedToolsTest {
 
         HelpDeskProperties properties = new HelpDeskProperties(
                 new HelpDeskProperties.Rag(5, 0.35),
-                new HelpDeskProperties.Memory(20),
+                new HelpDeskProperties.Memory(20, 30),
                 new HelpDeskProperties.Tool(5),
                 new HelpDeskProperties.Input(4000),
                 new HelpDeskProperties.Cache(true, 0.92, 200));

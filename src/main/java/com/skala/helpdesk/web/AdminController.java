@@ -1,8 +1,11 @@
 package com.skala.helpdesk.web;
 
 import java.util.List;
+import java.util.Map;
 
+import com.skala.helpdesk.chat.HelpDeskService;
 import com.skala.helpdesk.audit.AuditLog;
+import com.skala.helpdesk.memory.ChatMemoryRetentionService;
 import com.skala.helpdesk.audit.AuditLog.AuditEntry;
 import com.skala.helpdesk.rag.IngestService;
 import com.skala.helpdesk.rag.IngestService.ChunkHit;
@@ -40,11 +43,14 @@ public class AdminController {
     private final IngestService ingestService;
     private final TicketService ticketService;
     private final AuditLog auditLog;
+    private final ChatMemoryRetentionService retentionService;
 
-    public AdminController(IngestService ingestService, TicketService ticketService, AuditLog auditLog) {
+    public AdminController(IngestService ingestService, TicketService ticketService, AuditLog auditLog,
+            ChatMemoryRetentionService retentionService) {
         this.ingestService = ingestService;
         this.ticketService = ticketService;
         this.auditLog = auditLog;
+        this.retentionService = retentionService;
     }
 
     @PostMapping("/ingest")
@@ -80,6 +86,21 @@ public class AdminController {
     @Operation(summary = "티켓 승인", description = "모델 Tool로는 호출할 수 없는 관리자 전용 승인 경로입니다.")
     public TicketView approveTicket(@PathVariable String no) {
         return ticketService.approve(no);
+    }
+
+    @DeleteMapping("/memory/{userId}")
+    @Operation(summary = "사용자 대화 이력 삭제",
+            description = "삭제 요청 대응. 해당 사용자의 모든 세션 이력을 지웁니다.")
+    public Map<String, Object> purgeUserMemory(@PathVariable String userId) {
+        int removed = retentionService.purgeUser(HelpDeskService.DEFAULT_TENANT_ID, userId);
+        return Map.of("userId", userId, "removed", removed);
+    }
+
+    @PostMapping("/memory/purge-expired")
+    @Operation(summary = "보존 기간 경과 이력 정리",
+            description = "매시 자동 실행되는 정리 작업을 수동으로 트리거합니다.")
+    public Map<String, Object> purgeExpiredMemory() {
+        return Map.of("removed", retentionService.purgeExpired());
     }
 
     @GetMapping("/audits")

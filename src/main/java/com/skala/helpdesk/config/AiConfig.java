@@ -5,6 +5,8 @@ import com.skala.helpdesk.advisor.ContextualQueryAdvisor;
 import com.skala.helpdesk.advisor.SafetyAdvisor;
 import com.skala.helpdesk.advisor.TokenMeterAdvisor;
 import com.skala.helpdesk.audit.AuditLog;
+import com.skala.helpdesk.memory.MaskingChatMemoryRepository;
+import com.skala.helpdesk.memory.PersonalDataMasker;
 import com.skala.helpdesk.rag.IngestService;
 import com.skala.helpdesk.tools.OrderQueryTools;
 import com.skala.helpdesk.tools.OrderTools;
@@ -33,9 +35,13 @@ public class AiConfig {
     static final int RAG_ADVISOR_ORDER = 300;
 
     @Bean
-    ChatMemory chatMemory(ChatMemoryRepository repository, HelpDeskProperties properties) {
+    ChatMemory chatMemory(
+            ChatMemoryRepository repository,
+            PersonalDataMasker masker,
+            HelpDeskProperties properties) {
+        // 저장 경계에서만 가린다 — 모델과 도구에는 원문이 그대로 간다.
         return MessageWindowChatMemory.builder()
-                .chatMemoryRepository(repository)
+                .chatMemoryRepository(new MaskingChatMemoryRepository(repository, masker))
                 .maxMessages(properties.memory().maxMessages())
                 .build();
     }
