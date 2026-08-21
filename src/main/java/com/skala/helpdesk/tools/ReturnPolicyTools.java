@@ -1,10 +1,8 @@
 package com.skala.helpdesk.tools;
 
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
-
 import com.skala.helpdesk.audit.AuditLog;
 import com.skala.helpdesk.config.HelpDeskProperties;
+import com.skala.helpdesk.policy.ReturnEligibilityService;
 import com.skala.helpdesk.repository.MemberRepository;
 import com.skala.helpdesk.repository.OrderRepository;
 import com.skala.helpdesk.repository.ProductRepository;
@@ -26,12 +24,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReturnPolicyTools {
 
-    /** 반품교환규정.md의 "단순 변심 반품은 수령일로부터 7일 이내" 를 코드로 옮긴 값. */
-    private static final int SIMPLE_CHANGE_RETURN_DAYS = 7;
-
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
     private final MemberRepository memberRepository;
+    private final ReturnEligibilityService eligibility;
     private final ToolCallTracker tracker;
     private final HelpDeskProperties properties;
     private final AuditLog auditLog;
@@ -41,6 +37,7 @@ public class ReturnPolicyTools {
             OrderRepository orderRepository,
             ProductRepository productRepository,
             MemberRepository memberRepository,
+            ReturnEligibilityService eligibility,
             ToolCallTracker tracker,
             HelpDeskProperties properties,
             AuditLog auditLog,
@@ -48,6 +45,7 @@ public class ReturnPolicyTools {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.memberRepository = memberRepository;
+        this.eligibility = eligibility;
         this.tracker = tracker;
         this.properties = properties;
         this.auditLog = auditLog;
@@ -74,27 +72,11 @@ public class ReturnPolicyTools {
             }
             ok = true;
 
-            Product product = order.getProductCode() == null ? null
-                    : productRepository.findById(order.getProductCode()).orElse(null);
-
-            if (product != null && !product.isReturnable()) {
-                return audit(context, userId, "checkReturnEligibility", orderId,
-                        "판정=반품불가 · 주문 %s(%s) · 사유=%s"
-                                .formatted(order.getId(), order.getProduct(),
-                                        product.getBlockReason()));
-            }
-            if (order.getDeliveredAt() == null) {
-                return audit(context, userId, "checkReturnEligibility", orderId,
-                        "판정=판정불가 · 주문 %s(%s) · 사유=아직 배송이 완료되지 않아 반품 기간이 시작되지 않았습니다. 현재 상태는 %s입니다."
-                                .formatted(order.getId(), order.getProduct(), order.getStatus()));
-            }
-
-            long elapsed = ChronoUnit.DAYS.between(order.getDeliveredAt(), LocalDate.now());
-            String verdict = elapsed <= SIMPLE_CHANGE_RETURN_DAYS ? "반품가능" : "반품불가";
+            var verdict = eligibility.evaluate(order);
             return audit(context, userId, "checkReturnEligibility", orderId,
-                    "판정=%s · 주문 %s(%s) · 수령일 %s · 경과 %d일 · 기준 %d일"
-                            .formatted(verdict, order.getId(), order.getProduct(),
-                                    order.getDeliveredAt(), elapsed, SIMPLE_CHANGE_RETURN_DAYS));
+                    "판정=%s · 주문 %s(%s) · %s".formatted(
+                            verdict.outcome().label(), order.getId(), order.getProduct(),
+                            verdict.reason()));
         } finally {
             toolMetrics.record("checkReturnEligibility", ok);
         }

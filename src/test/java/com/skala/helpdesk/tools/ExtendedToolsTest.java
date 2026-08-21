@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import com.skala.helpdesk.audit.AuditLog;
 import com.skala.helpdesk.config.HelpDeskProperties;
+import com.skala.helpdesk.policy.ReturnEligibilityService;
 import com.skala.helpdesk.repository.MemberRepository;
 import com.skala.helpdesk.repository.OrderRepository;
 import com.skala.helpdesk.repository.ProductRepository;
@@ -57,12 +58,13 @@ class ExtendedToolsTest {
         AuditLog auditLog = new AuditLog();
         ToolMetrics metrics = new ToolMetrics(new SimpleMeterRegistry());
 
+        ReturnEligibilityService eligibility = new ReturnEligibilityService(products);
         policyTools = new ReturnPolicyTools(
-                orders, products, members, tracker, properties, auditLog, metrics);
+                orders, products, members, eligibility, tracker, properties, auditLog, metrics);
         queryTools = new OrderQueryTools(
                 orders, shipments, tracker, properties, auditLog, metrics);
         ticketTools = new TicketTools(
-                orders, ticketService, tracker, properties, auditLog, metrics);
+                orders, ticketService, eligibility, tracker, properties, auditLog, metrics);
     }
 
     @Test
@@ -163,6 +165,28 @@ class ExtendedToolsTest {
                 .contains("등급 GOLD")
                 .contains("잔여 1회");
         verify(members).findByUserId("user1");
+    }
+
+    @Test
+    void createTicketRefusesBlockedProductWithoutCallingTicketService() {
+        deliveredOrder("12200", "user1", "HY-300", LocalDate.now().minusDays(1));
+        when(products.findById("HY-300")).thenReturn(Optional.of(
+                new Product("HY-300", "칫솔 살균기", "위생용품", false, 0, "위생용품은 반품이 제한됩니다.")));
+
+        assertThat(ticketTools.createTicket("12200", "REFUND", "단순 변심", contextOf("user1")))
+                .contains("판정=반품불가")
+                .contains("접수할 수 없습니다");
+        verify(ticketService, never()).request(any(), any(), any(), any());
+    }
+
+    @Test
+    void createTicketRefusesExpiredOrder() {
+        deliveredOrder("12100", "user1", "LT-400", LocalDate.now().minusDays(19));
+        returnableProduct("LT-400");
+
+        assertThat(ticketTools.createTicket("12100", "REFUND", "단순 변심", contextOf("user1")))
+                .contains("판정=반품불가");
+        verify(ticketService, never()).request(any(), any(), any(), any());
     }
 
     @Test
